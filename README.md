@@ -1,12 +1,37 @@
-# Verdant — Enterprise dashboard
+# Verdant — Supplier Environmental Sustainability Management Platform
 
-    npm install
-    npm run dev      # http://localhost:3000/dashboard
+Enterprise Workspace built with Next.js App Router, TypeScript, Tailwind CSS v4, and Supabase.
 
-Built: enterprise layout (sidebar, top bar) and the dashboard (brief Screen 6).
-Other routes show a placeholder.
+## Setup
 
-- Data: seeded demo data in `lib/data.ts` (no backend yet). "Today" is fixed there as 2026-12-03.
-- Metrics: `lib/calculations/dashboard.ts`.
-- Colours: `app/globals.css`.
-- "Verdant", "Northwind Manufacturing" and all suppliers are placeholders.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.local.example` to `.env.local` and configure your Supabase project URL and anon key.
+3. Run the SQL migrations in Supabase SQL Editor in order:
+   - `supabase/migrations/0001_initial_schema.sql`
+   - `supabase/migrations/0002_security_hardening.sql`
+4. Configure **Authentication -> URL Configuration** in Supabase with `http://localhost:3000/**`.
+5. Start the development server:
+   ```bash
+   npm run dev
+   ```
+
+## Implemented Enterprise Workspace Routes
+
+- **Authentication:** `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/callback`
+- **Onboarding:** `/onboarding` (4-step setup wizard)
+- **Dashboard:** `/dashboard`
+- **Suppliers:** `/suppliers`, `/suppliers/[supplierId]`
+- **Data Requests:** `/requests`, `/requests/new`, `/requests/[requestId]`
+- **Submissions:** `/submissions` (links to shared review route `/submissions/[submissionId]`)
+- **Reports & Analytics:** `/reports`, `/reports/supplier-data`
+- **Settings:** `/settings/organization`, `/settings/users`, `/settings/profile`, `/settings/notifications`
+
+## Verification
+
+```bash
+npm run typecheck
+npm run build
+```

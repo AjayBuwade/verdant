@@ -14,6 +14,15 @@ export default async function EnterpriseLayout({ children }: { children: React.R
     redirect("/supplier/dashboard");
   }
 
+  if (
+    ctx.configured &&
+    ctx.profile?.role === "enterprise_admin" &&
+    ctx.organization &&
+    !ctx.organization.onboarding_completed
+  ) {
+    redirect("/onboarding");
+  }
+
   let notifications: ShellNotification[] = [];
   if (ctx.configured && ctx.userId) {
     const supabase = await createClient();

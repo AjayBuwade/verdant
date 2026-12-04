@@ -21,7 +21,15 @@ function Group({ title, rows, empty, tag, more }: { title: string; rows: Row[]; 
   );
 }
 
-export default function PendingActions({ data, period }: { data: ReturnType<typeof getDashboard>; period: string }) {
+export default function PendingActions({
+  data,
+  period,
+  today = TODAY,
+}: {
+  data: ReturnType<typeof getDashboard>;
+  period: string;
+  today?: string;
+}) {
   const p = encodeURIComponent(period);
   return (
     <Card title="Pending Actions">
@@ -29,7 +37,7 @@ export default function PendingActions({ data, period }: { data: ReturnType<type
         <Group title="Waiting for review" empty="Nothing to review." tag="bg-tint-blue text-blue" more={`/submissions?status=awaiting_review&period=${p}`}
           rows={data.reviews.map((x) => ({ key: x.submission!.id, href: `/submissions/${x.submission!.id}`, title: x.supplier.name, sub: x.request.title, tag: "Review" }))} />
         <Group title="Overdue" empty="No overdue requests." tag="bg-tint-red text-red" more={`/requests?status=overdue&period=${p}`}
-          rows={data.overdue.map((x) => ({ key: `${x.request.id}-${x.supplier.id}`, href: `/requests/${x.request.id}`, title: x.supplier.name, sub: x.request.title, tag: `${daysBetween(x.request.due, TODAY)}d late` }))} />
+          rows={data.overdue.map((x) => ({ key: `${x.request.id}-${x.supplier.id}`, href: `/requests/${x.request.id}`, title: x.supplier.name, sub: x.request.title, tag: `${daysBetween(x.request.due, today)}d late` }))} />
         <Group title="Due within 7 days" empty="No deadlines this week." tag="bg-tint-amber text-amber" more={`/requests?period=${p}`}
           rows={data.nearing.map((x) => ({ key: x.request.id, href: `/requests/${x.request.id}`, title: x.request.title, sub: `${x.waiting} suppliers yet to submit · due ${formatDate(x.request.due)}`, tag: `${x.daysLeft}d left` }))} />
       </div>
