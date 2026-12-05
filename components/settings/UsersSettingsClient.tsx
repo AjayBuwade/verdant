@@ -13,6 +13,7 @@ import { FormField, Input, Select } from "@/components/ui/FormField";
 import { Modal } from "@/components/ui/Modal";
 import { RoleBadge } from "@/components/ui/StatusBadge";
 import { createClient } from "@/lib/supabase/client";
+import { triggerEmailNotification } from "@/lib/email/client";
 import { formatDisplayDate } from "@/lib/utils";
 import type { InvitationStatus, TeamInvitationRow } from "@/types/database";
 
@@ -112,7 +113,16 @@ export function UsersSettingsClient({
     setUsers((prev) => [newRow, ...prev.filter((u) => u.email.toLowerCase() !== email)]);
     reset();
     setInviteOpen(false);
-    toast.success(`Invitation sent to ${data.email}.`);
+    const emailRes = await triggerEmailNotification({
+      kind: "team_invite",
+      recipients: [data.email],
+      roleLabel: values.role === "enterprise_admin" ? "Enterprise Admin" : "Enterprise Reviewer",
+    });
+    toast.success(
+      emailRes.sent
+        ? `Invitation emailed to ${data.email}.`
+        : `Invitation sent to ${data.email}.`,
+    );
   }
 
   async function handleRoleChange(user: ManagedUserRow, nextRole: "enterprise_admin" | "enterprise_reviewer") {

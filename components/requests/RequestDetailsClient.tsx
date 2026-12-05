@@ -24,6 +24,7 @@ import { FormField, Input, Textarea } from "@/components/ui/FormField";
 import { Modal } from "@/components/ui/Modal";
 import StatusBadge, { RequestStatusBadge } from "@/components/ui/StatusBadge";
 import { createClient } from "@/lib/supabase/client";
+import { triggerEmailNotification } from "@/lib/email/client";
 import { formatDisplayDate } from "@/lib/utils";
 import type {
   DataRequestRow,
@@ -272,7 +273,23 @@ export function RequestDetailsClient({
         ...prev,
       ]);
 
-      toast.success(`Reminder logged for ${item.supplierName}.`);
+      let emailed = false;
+      if (item.contactEmail) {
+        const emailRes = await triggerEmailNotification({
+          kind: "request_reminder",
+          recipients: [item.contactEmail],
+          requestTitle: request.title,
+          dueDate: formatDisplayDate(request.due_date),
+          reportingPeriod: request.reporting_period,
+        });
+        emailed = emailRes.sent;
+      }
+
+      toast.success(
+        emailed
+          ? `Reminder emailed and logged for ${item.supplierName}.`
+          : `Reminder logged for ${item.supplierName}.`,
+      );
     } finally {
       setRemindingId(null);
     }

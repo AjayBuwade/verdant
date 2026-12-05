@@ -27,6 +27,7 @@ import StatusBadge, {
   VerificationStatusBadge,
 } from "@/components/ui/StatusBadge";
 import { createClient } from "@/lib/supabase/client";
+import { triggerEmailNotification } from "@/lib/email/client";
 import { formatDisplayDate } from "@/lib/utils";
 import type {
   RequestStatus,
@@ -167,7 +168,16 @@ export function SupplierProfileClient({
         .single<SupplierRow>();
 
       if (updated) setSupplier(updated);
-      toast.success(`Invitation sent for ${supplier.contact_email}.`);
+      const emailRes = await triggerEmailNotification({
+        kind: "supplier_invite",
+        recipients: [supplier.contact_email],
+        supplierName: supplier.name,
+      });
+      toast.success(
+        emailRes.sent
+          ? `Invitation emailed to ${supplier.contact_email}.`
+          : `Invitation sent for ${supplier.contact_email}.`,
+      );
     } finally {
       setInviting(false);
     }

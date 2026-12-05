@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { FormField, Input, Select } from "@/components/ui/FormField";
 import { Modal } from "@/components/ui/Modal";
 import { createClient } from "@/lib/supabase/client";
+import { triggerEmailNotification } from "@/lib/email/client";
 import { supplierInputSchema, type ValidatedSupplierInput } from "@/lib/suppliers/csv";
 import type { SupplierRow } from "@/types/database";
 
@@ -178,7 +179,16 @@ export function AddSupplierModal({
         if (inviteError) {
           toast.warning(`Supplier saved, but invitation failed: ${inviteError.message}`);
         } else {
-          toast.success(`Supplier saved and invitation recorded for ${saved.contact_email}.`);
+          const emailRes = await triggerEmailNotification({
+            kind: "supplier_invite",
+            recipients: [saved.contact_email],
+            supplierName: saved.name,
+          });
+          toast.success(
+            emailRes.sent
+              ? `Supplier saved and invitation emailed to ${saved.contact_email}.`
+              : `Supplier saved and invitation recorded for ${saved.contact_email}.`,
+          );
         }
       } else {
         toast.success(isEditing ? "Supplier updated." : "Supplier added.");

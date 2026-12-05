@@ -45,7 +45,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const publicAuthCallback = pathname.startsWith("/auth/");
+  const publicAuthCallback = pathname.startsWith("/auth/") || pathname.startsWith("/api/");
   if (publicAuthCallback) {
     return response;
   }

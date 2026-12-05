@@ -16,7 +16,7 @@ import { getRoleHomePath } from "@/lib/utils";
 import type { UserRole } from "@/types/database";
 
 const loginSchema = z.object({
-  email: z.string().email("Enter a valid email address"),
+  email: z.string().trim().email("Enter a valid email address"),
   password: z.string().min(1, "Password is required"),
   rememberMe: z.boolean().optional(),
 });
@@ -28,8 +28,9 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextParam = searchParams.get("next");
+  const authErrorParam = searchParams.get("authError");
   const { isConfigured } = getSupabaseEnv();
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(authErrorParam);
 
   const {
     register,

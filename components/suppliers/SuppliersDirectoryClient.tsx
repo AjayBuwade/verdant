@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/FormField";
 import { Pagination } from "@/components/ui/Pagination";
 import { createClient } from "@/lib/supabase/client";
+import { triggerEmailNotification } from "@/lib/email/client";
 import type { SupplierRow } from "@/types/database";
 
 export interface DirectorySupplier extends SupplierRow {
@@ -145,7 +146,16 @@ export function SuppliersDirectoryClient({
       );
     }
 
-    toast.success(`Invitation recorded for ${supplier.contact_email}.`);
+    const emailRes = await triggerEmailNotification({
+      kind: "supplier_invite",
+      recipients: [supplier.contact_email],
+      supplierName: supplier.name,
+    });
+    toast.success(
+      emailRes.sent
+        ? `Invitation emailed to ${supplier.contact_email}.`
+        : `Invitation recorded for ${supplier.contact_email}.`,
+    );
   }
 
   async function handleBulkStatus(nextStatus: SupplierRow["status"]) {
@@ -214,7 +224,15 @@ export function SuppliersDirectoryClient({
         prev.map((row) => (idSet.has(row.id) ? { ...row, status: "invited" } : row)),
       );
       setRowSelection({});
-      toast.success(`Sent invitations to ${withEmail.length} supplier(s).`);
+      const emailRes = await triggerEmailNotification({
+        kind: "supplier_invite",
+        recipients: withEmail.map((s) => s.contact_email!),
+      });
+      toast.success(
+        emailRes.sent
+          ? `Emailed invitations to ${withEmail.length} supplier(s).`
+          : `Sent invitations to ${withEmail.length} supplier(s).`,
+      );
     } finally {
       setBulkBusy(false);
     }

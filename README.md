@@ -12,8 +12,10 @@ Enterprise Workspace built with Next.js App Router, TypeScript, Tailwind CSS v4,
 3. Run the SQL migrations in Supabase SQL Editor in order:
    - `supabase/migrations/0001_initial_schema.sql`
    - `supabase/migrations/0002_security_hardening.sql`
-4. Configure **Authentication -> URL Configuration** in Supabase with `http://localhost:3000/**`.
-5. Start the development server:
+   - `supabase/migrations/0003_storage_buckets.sql` (Storage buckets for logos, avatars, and supplier documents)
+4. *(Optional)* Add `RESEND_API_KEY` and `EMAIL_FROM` to `.env.local` to enable automated invite and reminder emails via `/api/notifications/email`.
+5. Configure **Authentication -> URL Configuration** in Supabase with `http://localhost:3000/**`.
+6. Start the development server:
    ```bash
    npm run dev
    ```

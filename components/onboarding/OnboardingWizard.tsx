@@ -22,6 +22,7 @@ import { RoleBadge } from "@/components/ui/StatusBadge";
 import { AddSupplierModal } from "@/components/suppliers/AddSupplierModal";
 import { CsvImportModal } from "@/components/suppliers/CsvImportModal";
 import { createClient } from "@/lib/supabase/client";
+import { triggerEmailNotification } from "@/lib/email/client";
 import type { OrganizationRow, SupplierRow, TeamInvitationRow, UserRole } from "@/types/database";
 
 const orgSchema = z.object({
@@ -198,6 +199,18 @@ export function OnboardingWizard({
         const newEmails = new Set(merged.map((m) => m.email.toLowerCase()));
         setInvitations((prev) => [...merged, ...prev.filter((p) => !newEmails.has(p.email.toLowerCase()))]);
         setDraftInvites([{ email: "", role: "enterprise_reviewer" }]);
+        await Promise.all([
+          ...(["enterprise_reviewer", "enterprise_admin"] as const).map(async (roleKey) => {
+            const group = nonEmpty.filter((d) => d.role === roleKey).map((d) => d.email.trim());
+            if (group.length > 0) {
+              await triggerEmailNotification({
+                kind: "team_invite",
+                recipients: group,
+                roleLabel: roleKey === "enterprise_admin" ? "Enterprise Admin" : "Enterprise Reviewer",
+              });
+            }
+          }),
+        ]);
         toast.success(`Sent ${nonEmpty.length} team invitation${nonEmpty.length === 1 ? "" : "s"}.`);
       } finally {
         setSendingInvites(false);
