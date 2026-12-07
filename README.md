@@ -13,7 +13,8 @@ Enterprise Workspace built with Next.js App Router, TypeScript, Tailwind CSS v4,
    - `supabase/migrations/0001_initial_schema.sql`
    - `supabase/migrations/0002_security_hardening.sql`
    - `supabase/migrations/0003_storage_buckets.sql` (Storage buckets for logos, avatars, and supplier documents)
-4. *(Optional)* Add `RESEND_API_KEY` and `EMAIL_FROM` to `.env.local` to enable automated invite and reminder emails via `/api/notifications/email`.
+   - `supabase/migrations/0004_supplier_invite_matching.sql` (Supplier portal auto-link fallback in `handle_new_user()`)
+4. *(Optional)* Add `RESEND_API_KEY` + `EMAIL_FROM` for outbound emails, and `SUPABASE_SERVICE_ROLE_KEY` if admins should create supplier login passwords directly.
 5. Configure **Authentication -> URL Configuration** in Supabase with `http://localhost:3000/**`.
 6. Start the development server:
    ```bash

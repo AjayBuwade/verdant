@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AddSupplierModal } from "@/components/suppliers/AddSupplierModal";
+import { SupplierInviteLinkModal } from "@/components/suppliers/SupplierInviteLinkModal";
 import { Button } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -26,8 +27,6 @@ import StatusBadge, {
   SupplierRequestStatusBadge,
   VerificationStatusBadge,
 } from "@/components/ui/StatusBadge";
-import { createClient } from "@/lib/supabase/client";
-import { triggerEmailNotification } from "@/lib/email/client";
 import { formatDisplayDate } from "@/lib/utils";
 import type {
   RequestStatus,
@@ -125,6 +124,7 @@ export function SupplierProfileClient({
   const [tab, setTab] = useState<TabKey>("overview");
   const [editOpen, setEditOpen] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const [activationUrl, setActivationUrl] = useState<string | null>(null);
 
   const location = [supplier.city, supplier.country].filter(Boolean).join(", ") || "—";
   const activeRequests = dataRequests.filter((r) => r.requestStatus === "active");
@@ -142,41 +142,34 @@ export function SupplierProfileClient({
 
     setInviting(true);
     try {
-      const supabase = createClient();
-      const { error: invErr } = await supabase.from("team_invitations").upsert(
-        {
-          organization_id: organizationId,
-          email: supplier.contact_email.toLowerCase(),
-          role: "supplier",
-          supplier_id: supplier.id,
-          status: "pending",
-          invited_by: userId,
-        },
-        { onConflict: "organization_id,email" },
-      );
+      const res = await fetch("/api/suppliers/provision-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supplierId: supplier.id,
+          email: supplier.contact_email,
+        }),
+      });
 
-      if (invErr) {
-        toast.error(invErr.message);
+      const result = (await res.json().catch(() => ({}))) as {
+        emailed?: boolean;
+        activationUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        toast.error(result.error || "Failed to invite supplier.");
         return;
       }
 
-      const { data: updated } = await supabase
-        .from("suppliers")
-        .update({ status: "invited", invited_at: new Date().toISOString() })
-        .eq("id", supplier.id)
-        .select("*")
-        .single<SupplierRow>();
-
-      if (updated) setSupplier(updated);
-      const emailRes = await triggerEmailNotification({
-        kind: "supplier_invite",
-        recipients: [supplier.contact_email],
-        supplierName: supplier.name,
-      });
+      setSupplier((prev) => ({ ...prev, status: "invited" }));
+      if (result.activationUrl) {
+        setActivationUrl(result.activationUrl);
+      }
       toast.success(
-        emailRes.sent
+        result.emailed
           ? `Invitation emailed to ${supplier.contact_email}.`
-          : `Invitation sent for ${supplier.contact_email}.`,
+          : `Invitation ready for ${supplier.contact_email}.`,
       );
     } finally {
       setInviting(false);
@@ -575,6 +568,12 @@ export function SupplierProfileClient({
           onSaved={(saved) => setSupplier(saved)}
         />
       )}
+
+      <SupplierInviteLinkModal
+        open={Boolean(activationUrl)}
+        onClose={() => setActivationUrl(null)}
+        activationUrl={activationUrl}
+      />
     </div>
   );
 }

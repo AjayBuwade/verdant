@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,11 +12,12 @@ import { PasswordInput } from "@/components/auth/PasswordInput";
 import { SupabaseNotice } from "@/components/auth/SupabaseNotice";
 import { getSupabaseEnv } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
+import type { UserRole } from "@/types/database";
 
-const signupSchema = z
+const baseSignupSchema = z
   .object({
-    fullName: z.string().min(2, "Full name must be at least 2 characters"),
-    organizationName: z.string().min(2, "Organization name must be at least 2 characters"),
+    fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
+    organizationName: z.string().trim().optional(),
     email: z.string().trim().email("Enter a valid email address"),
     password: z.string().min(8, "Password must be at least 8 characters"),
     confirmPassword: z.string(),
@@ -26,10 +27,17 @@ const signupSchema = z
     message: "Passwords do not match",
   });
 
-type SignupValues = z.infer<typeof signupSchema>;
+type SignupValues = z.infer<typeof baseSignupSchema>;
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const inviteMode = searchParams.get("invite"); // "supplier" | "team" | null
+  const invitedEmail = searchParams.get("email") ?? "";
+  const supplierName = searchParams.get("supplier") ?? "";
+  const isSupplierInvite = inviteMode === "supplier";
+  const isInvited = inviteMode === "supplier" || inviteMode === "team";
+
   const { isConfigured } = getSupabaseEnv();
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
@@ -37,13 +45,35 @@ export default function SignupPage() {
   const {
     register,
     handleSubmit,
+    setValue,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<SignupValues>({
-    resolver: zodResolver(signupSchema),
+    resolver: zodResolver(baseSignupSchema),
+    defaultValues: {
+      fullName: supplierName,
+      organizationName: "",
+      email: invitedEmail,
+      password: "",
+      confirmPassword: "",
+    },
   });
+
+  useEffect(() => {
+    if (invitedEmail) setValue("email", invitedEmail);
+    if (supplierName) setValue("fullName", supplierName);
+  }, [invitedEmail, supplierName, setValue]);
 
   async function onSubmit(values: SignupValues) {
     setServerError(null);
+    if (!isInvited && (!values.organizationName || values.organizationName.trim().length < 2)) {
+      setError("organizationName", {
+        type: "manual",
+        message: "Organization name must be at least 2 characters",
+      });
+      return;
+    }
+
     if (!isConfigured) {
       setServerError("Supabase is not configured yet.");
       return;
@@ -53,13 +83,15 @@ export default function SignupPage() {
       const supabase = createClient();
       const redirectTo = `${window.location.origin}/auth/callback`;
       const { data, error } = await supabase.auth.signUp({
-        email: values.email,
+        email: values.email.trim(),
         password: values.password,
         options: {
           emailRedirectTo: redirectTo,
           data: {
             full_name: values.fullName.trim(),
-            organization_name: values.organizationName.trim(),
+            ...(values.organizationName?.trim()
+              ? { organization_name: values.organizationName.trim() }
+              : {}),
           },
         },
       });
@@ -69,9 +101,24 @@ export default function SignupPage() {
         return;
       }
 
-      if (data.session) {
-        toast.success("Workspace account created.");
-        router.push("/onboarding");
+      if (data.session && data.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", data.user.id)
+          .maybeSingle<{ role: UserRole }>();
+
+        const role = profile?.role;
+        if (role === "supplier") {
+          toast.success("Supplier portal account activated.");
+          router.push("/supplier/dashboard");
+        } else if (role === "enterprise_reviewer") {
+          toast.success("Workspace account activated.");
+          router.push("/dashboard");
+        } else {
+          toast.success("Workspace account created.");
+          router.push("/onboarding");
+        }
         router.refresh();
       } else {
         setConfirmationEmail(values.email);
@@ -86,7 +133,7 @@ export default function SignupPage() {
       <div className="space-y-4 text-center">
         <h1 className="text-xl font-semibold text-ink">Check your email</h1>
         <p className="text-sm text-muted">
-          We sent a verification link to <span className="font-medium text-ink">{confirmationEmail}</span>. Confirm your email to continue workspace onboarding.
+          We sent a verification link to <span className="font-medium text-ink">{confirmationEmail}</span>. Confirm your email to continue.
         </p>
         <Link
           href="/login"
@@ -101,8 +148,20 @@ export default function SignupPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-ink">Create enterprise workspace</h1>
-        <p className="mt-1 text-sm text-muted">Set up your organization to collect and verify supplier data.</p>
+        <h1 className="text-xl font-semibold text-ink">
+          {isSupplierInvite
+            ? "Activate Supplier Portal Account"
+            : isInvited
+              ? "Join Enterprise Workspace"
+              : "Create enterprise workspace"}
+        </h1>
+        <p className="mt-1 text-sm text-muted">
+          {isSupplierInvite
+            ? "Set a password for your invited supplier email to access your data requests."
+            : isInvited
+              ? "Set your password using your invited work email."
+              : "Set up your organization to collect and verify supplier data."}
+        </p>
       </div>
 
       {!isConfigured && <SupabaseNotice />}
@@ -118,11 +177,19 @@ export default function SignupPage() {
           <Input id="fullName" placeholder="Ajay Sharma" {...register("fullName")} />
         </FormField>
 
-        <FormField label="Organization name" htmlFor="organizationName" error={errors.organizationName?.message} required>
-          <Input id="organizationName" placeholder="Northwind Manufacturing" {...register("organizationName")} />
-        </FormField>
+        {!isInvited && (
+          <FormField label="Organization name" htmlFor="organizationName" error={errors.organizationName?.message} required>
+            <Input id="organizationName" placeholder="Northwind Manufacturing" {...register("organizationName")} />
+          </FormField>
+        )}
 
-        <FormField label="Work email" htmlFor="email" error={errors.email?.message} required>
+        <FormField
+          label={isSupplierInvite ? "Supplier contact email" : "Work email"}
+          htmlFor="email"
+          error={errors.email?.message}
+          hint={isInvited ? "Use the exact email address that received the invitation" : undefined}
+          required
+        >
           <Input id="email" type="email" autoComplete="email" placeholder="name@company.com" {...register("email")} />
         </FormField>
 
@@ -135,7 +202,7 @@ export default function SignupPage() {
         </FormField>
 
         <Button type="submit" className="w-full" loading={isSubmitting} disabled={!isConfigured}>
-          Create account
+          {isSupplierInvite ? "Activate Supplier Account" : "Create account"}
         </Button>
       </form>
 
@@ -146,5 +213,13 @@ export default function SignupPage() {
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={<div className="py-8 text-center text-sm text-muted">Loading sign-up...</div>}>
+      <SignupForm />
+    </Suspense>
   );
 }

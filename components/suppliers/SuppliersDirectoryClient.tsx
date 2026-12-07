@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { AddSupplierModal } from "@/components/suppliers/AddSupplierModal";
 import { CsvImportModal } from "@/components/suppliers/CsvImportModal";
+import { SupplierInviteLinkModal } from "@/components/suppliers/SupplierInviteLinkModal";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
@@ -71,6 +72,7 @@ export function SuppliersDirectoryClient({
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierRow | null>(null);
   const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [activationUrl, setActivationUrl] = useState<string | null>(null);
 
   const [deleteTargetIds, setDeleteTargetIds] = useState<string[] | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -117,44 +119,37 @@ export function SuppliersDirectoryClient({
       return;
     }
 
-    const supabase = createClient();
-    const { error: invErr } = await supabase.from("team_invitations").upsert(
-      {
-        organization_id: organizationId,
-        email: supplier.contact_email.toLowerCase(),
-        role: "supplier",
-        supplier_id: supplier.id,
-        status: "pending",
-        invited_by: userId,
-      },
-      { onConflict: "organization_id,email" },
-    );
+    const res = await fetch("/api/suppliers/provision-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        supplierId: supplier.id,
+        email: supplier.contact_email,
+      }),
+    });
 
-    if (invErr) {
-      toast.error(invErr.message);
+    const result = (await res.json().catch(() => ({}))) as {
+      emailed?: boolean;
+      activationUrl?: string;
+      error?: string;
+    };
+
+    if (!res.ok) {
+      toast.error(result.error || "Failed to create supplier invitation.");
       return;
     }
 
-    const { error: supErr } = await supabase
-      .from("suppliers")
-      .update({ status: "invited", invited_at: new Date().toISOString() })
-      .eq("id", supplier.id);
+    setSuppliers((prev) =>
+      prev.map((row) => (row.id === supplier.id ? { ...row, status: "invited" } : row)),
+    );
 
-    if (!supErr) {
-      setSuppliers((prev) =>
-        prev.map((row) => (row.id === supplier.id ? { ...row, status: "invited" } : row)),
-      );
+    if (result.activationUrl) {
+      setActivationUrl(result.activationUrl);
     }
-
-    const emailRes = await triggerEmailNotification({
-      kind: "supplier_invite",
-      recipients: [supplier.contact_email],
-      supplierName: supplier.name,
-    });
     toast.success(
-      emailRes.sent
+      result.emailed
         ? `Invitation emailed to ${supplier.contact_email}.`
-        : `Invitation recorded for ${supplier.contact_email}.`,
+        : `Invitation ready for ${supplier.contact_email}.`,
     );
   }
 
@@ -431,7 +426,13 @@ export function SuppliersDirectoryClient({
               type="button"
               variant="outline"
               disabled={!configured}
-              onClick={() => setCsvModalOpen(true)}
+              onClick={() => {
+                if (!organizationId) {
+                  toast.error("Your profile is missing an organization link. Please run SQL migrations or sign up again.");
+                  return;
+                }
+                setCsvModalOpen(true);
+              }}
             >
               <Upload size={15} /> Import CSV
             </Button>
@@ -439,6 +440,10 @@ export function SuppliersDirectoryClient({
               type="button"
               disabled={!configured}
               onClick={() => {
+                if (!organizationId) {
+                  toast.error("Your profile is missing an organization link. Please run SQL migrations or sign up again.");
+                  return;
+                }
                 setEditingSupplier(null);
                 setAddModalOpen(true);
               }}
@@ -607,6 +612,12 @@ export function SuppliersDirectoryClient({
         title="Delete Supplier"
         description={`Are you sure you want to delete ${deleteTargetIds?.length ?? 0} selected supplier(s)? Associated request assignments and submissions will also be removed.`}
         confirmLabel="Delete"
+      />
+
+      <SupplierInviteLinkModal
+        open={Boolean(activationUrl)}
+        onClose={() => setActivationUrl(null)}
+        activationUrl={activationUrl}
       />
     </div>
   );
