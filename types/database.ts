@@ -3,7 +3,8 @@ export type RequestStatus = "draft" | "active" | "completed" | "archived";
 export type SupplierRequestStatus = "pending" | "in_progress" | "submitted" | "overdue" | "completed";
 export type SubmissionStatus = "draft" | "submitted" | "under_review" | "changes_requested" | "approved";
 export type InvitationStatus = "pending" | "accepted" | "expired" | "revoked";
-export type VerificationStatus = "pending" | "verified" | "flagged";
+export type VerificationStatus = "pending" | "unverified" | "verified" | "flagged";
+export type EntryMethod = "manual" | "extracted";
 export type SubmissionEventType = "created" | "submitted" | "under_review" | "approved" | "correction" | "reminded";
 
 export interface NotificationPreferences {
@@ -141,6 +142,11 @@ export interface SubmissionValueRow {
   metric_id: string;
   value: number | null;
   unit: string;
+  extracted_value?: number | null;
+  extracted_unit?: string | null;
+  entry_method?: EntryMethod;
+  confidence?: number | null;
+  confirmed_by_supplier?: boolean;
   notes: string | null;
   verification_status: VerificationStatus;
   created_at: string;
@@ -153,6 +159,8 @@ export interface DocumentRow {
   supplier_id: string;
   submission_id: string | null;
   request_id: string | null;
+  metric_id?: string | null;
+  is_current?: boolean;
   name: string;
   document_type: string;
   reporting_period: string | null;
@@ -168,8 +176,11 @@ export interface DocumentExtractionRow {
   document_id: string;
   submission_id: string | null;
   extracted_data: Record<string, unknown>;
+  raw_response?: Record<string, unknown> | null;
+  error_message?: string | null;
   confidence: number | null;
   status: string;
+  completed_at?: string | null;
   created_at: string;
 }
 

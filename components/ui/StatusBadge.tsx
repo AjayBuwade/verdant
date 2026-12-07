@@ -25,6 +25,7 @@ const SUPPLIER_REQUEST_MAP: Record<SupplierRequestStatus, [string, string]> = {
 
 const VERIFICATION_MAP: Record<VerificationStatus, [string, string]> = {
   pending: ["Pending", "bg-tint-amber text-amber"],
+  unverified: ["Unverified", "bg-tint-amber text-amber"],
   verified: ["Verified", "bg-tint-green text-accent"],
   flagged: ["Flagged", "bg-tint-red text-red"],
 };
