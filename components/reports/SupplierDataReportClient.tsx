@@ -236,6 +236,7 @@ export function SupplierDataReportClient({ dataset }: { dataset: ReportsDataset 
         >
           <option value="all">All Verification Statuses</option>
           <option value="verified">Verified</option>
+          <option value="unverified">Unverified</option>
           <option value="pending">Pending</option>
           <option value="flagged">Flagged</option>
         </Select>

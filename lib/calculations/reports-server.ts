@@ -42,6 +42,7 @@ export interface ReportsDataset {
 
 function summarizeVerification(statuses: VerificationStatus[]): VerificationStatus {
   if (statuses.includes("flagged")) return "flagged";
+  if (statuses.includes("unverified")) return "unverified";
   if (statuses.length > 0 && statuses.every((s) => s === "verified")) return "verified";
   return "pending";
 }
