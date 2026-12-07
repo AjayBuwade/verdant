@@ -25,7 +25,8 @@ const requestBodySchema = z.object({
 const MAX_SCANS_PER_SUBMISSION = 10;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_CALLS = 6;
-const CLAUDE_TIMEOUT_MS = 35_000;
+const GEMINI_TIMEOUT_MS = 35_000;
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 
 // Per-process sliding-window rate limiter (resets across serverless cold starts/instances).
 const userCallTimestamps = new Map<string, number[]>();
@@ -309,14 +310,14 @@ export async function POST(req: Request) {
       })
       .filter((m): m is PromptMetricDescriptor => m !== null);
 
-    // Check Claude API configuration
-    const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-    const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
+    // Check Gemini API configuration
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
     if (!apiKey) {
       return errorResponse(
         503,
         "AI_NOT_CONFIGURED",
-        "Document scanning is not configured on the server (missing ANTHROPIC_API_KEY). Please fill values manually.",
+        "Document scanning is not configured on the server (missing GEMINI_API_KEY). Please fill values manually.",
       );
     }
 
@@ -334,62 +335,51 @@ export async function POST(req: Request) {
 
     extractionRowId = createdExt?.id ?? null;
 
-    // 7. Send document to Claude API
+    // 7. Send document to Google Gemini API (supports PDF, JPEG, and PNG via inlineData)
     const base64Data = Buffer.from(fileBytes).toString("base64");
-    const contentBlock =
-      magicCheck.kind === "pdf"
-        ? {
-            type: "document",
-            source: {
-              type: "base64",
-              media_type: "application/pdf",
-              data: base64Data,
-            },
-          }
-        : {
-            type: "image",
-            source: {
-              type: "base64",
-              media_type: magicCheck.mediaType,
-              data: base64Data,
-            },
-          };
-
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), CLAUDE_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
 
-    let claudeText = "";
+    let modelText = "";
     try {
-      const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const geminiRes = await fetch(endpoint, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
+          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
-          model,
-          max_tokens: 1500,
-          temperature: 0,
-          system: buildExtractionSystemPrompt(allowedMetrics),
-          messages: [
+          systemInstruction: {
+            parts: [{ text: buildExtractionSystemPrompt(allowedMetrics) }],
+          },
+          contents: [
             {
               role: "user",
-              content: [
-                contentBlock,
+              parts: [
                 {
-                  type: "text",
+                  inlineData: {
+                    mimeType: magicCheck.mediaType,
+                    data: base64Data,
+                  },
+                },
+                {
                   text: "Extract the requested environmental sustainability metrics from this document and respond with JSON only.",
                 },
               ],
             },
           ],
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 1500,
+            responseMimeType: "application/json",
+          },
         }),
         signal: controller.signal,
       });
 
-      if (!anthropicRes.ok) {
-        const failMsg = `Document AI service returned status ${anthropicRes.status}.`;
+      if (!geminiRes.ok) {
+        const failMsg = `Gemini API returned status ${geminiRes.status}.`;
         if (extractionRowId) {
           await supabase
             .from("document_extractions")
@@ -407,13 +397,33 @@ export async function POST(req: Request) {
         );
       }
 
-      const anthropicJson = (await anthropicRes.json()) as {
-        content?: Array<{ type?: string; text?: string }>;
+      const geminiJson = (await geminiRes.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
       };
-      claudeText = (anthropicJson.content ?? [])
-        .filter((b) => b.type === "text" && typeof b.text === "string")
-        .map((b) => b.text)
+      modelText = (geminiJson.candidates?.[0]?.content?.parts ?? [])
+        .filter((p) => typeof p.text === "string")
+        .map((p) => p.text)
         .join("\n");
+
+      if (!modelText.trim()) {
+        if (extractionRowId) {
+          await supabase
+            .from("document_extractions")
+            .update({
+              status: "failed",
+              error_message: "EMPTY_MODEL_RESPONSE",
+              completed_at: new Date().toISOString(),
+            })
+            .eq("id", extractionRowId);
+        }
+        return errorResponse(
+          422,
+          "UNREADABLE_FILE",
+          "The uploaded file could not be read clearly. Try a sharper photo/PDF or fill manually.",
+        );
+      }
     } catch (err) {
       const isTimeout = err instanceof Error && err.name === "AbortError";
       const code = isTimeout ? "AI_TIMEOUT" : "AI_API_ERROR";
@@ -436,7 +446,7 @@ export async function POST(req: Request) {
     }
 
     // 9 & 10. Validate with Zod, normalize numbers, check units
-    const validated = parseAndValidateExtractionResponse(claudeText, allowedMetrics);
+    const validated = parseAndValidateExtractionResponse(modelText, allowedMetrics);
     if (!validated.ok) {
       if (extractionRowId) {
         await supabase
