@@ -89,17 +89,30 @@ function LoginForm() {
         .maybeSingle<{ role: UserRole; organization_id: string | null }>();
 
       if (profileError) {
-        setServerError("Signed in, but failed to load user profile.");
+        setServerError(
+          `Signed in, but failed to load user profile: ${profileError.message}${profileError.code ? ` (${profileError.code})` : ""}`,
+        );
         return;
       }
 
-      const role: UserRole = profile?.role ?? "enterprise_admin";
+      if (!profile) {
+        setServerError(
+          "Signed in, but no profile row exists for this user. Create a new account on /signup or run a profile backfill in Supabase SQL Editor.",
+        );
+        return;
+      }
+
+      const role: UserRole = profile.role;
 
       // Update last_active_at (best effort)
-      await supabase
-        .from("profiles")
-        .update({ last_active_at: new Date().toISOString() })
-        .eq("id", userId);
+      try {
+        await supabase
+          .from("profiles")
+          .update({ last_active_at: new Date().toISOString() })
+          .eq("id", userId);
+      } catch {
+        // Non-fatal
+      }
 
       if (role === "supplier") {
         toast.success("Signed in to Supplier Portal.");
