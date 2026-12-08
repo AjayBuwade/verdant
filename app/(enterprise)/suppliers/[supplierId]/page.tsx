@@ -6,7 +6,6 @@ import {
   type ProfileEnvironmentalDatum,
   type ProfileHistoryItem,
 } from "@/components/suppliers/SupplierProfileClient";
-import { activity as demoActivity, requests as demoRequests, submissions as demoSubmissions, suppliers as demoSuppliers } from "@/lib/data";
 import { createClient, getServerAuthContext } from "@/lib/supabase/server";
 import type {
   DataRequestRow,
@@ -35,88 +34,11 @@ export default async function SupplierProfilePage({
     redirect("/supplier/dashboard");
   }
 
-  const canManage = !ctx.configured || ctx.profile?.role === "enterprise_admin";
+  const canManage = ctx.profile?.role === "enterprise_admin";
   const organizationId = ctx.organization?.id ?? ctx.profile?.organization_id ?? "";
 
   if (!ctx.configured || !organizationId) {
-    const demoSup = demoSuppliers.find((s) => s.id === supplierId);
-    if (!demoSup) notFound();
-
-    const supplier: SupplierRow = {
-      id: demoSup.id,
-      organization_id: "demo-org",
-      name: demoSup.name,
-      code: demoSup.code,
-      industry: demoSup.industry,
-      country: "India",
-      city: demoSup.city,
-      contact_person: "Primary Contact",
-      contact_email: `${demoSup.code.toLowerCase()}@supplier.example`,
-      phone: "+91 98200 00000",
-      status: "active",
-      assigned_reviewer_id: null,
-      invited_at: null,
-      created_by: null,
-      created_at: "2026-10-01T00:00:00Z",
-      updated_at: "2026-12-01T00:00:00Z",
-    };
-
-    const assignedReqs = demoRequests.filter((r) => r.supplierIds.includes(demoSup.id));
-    const reqItems: ProfileDataRequestItem[] = assignedReqs.map((r) => {
-      const sub = demoSubmissions.find((s) => s.requestId === r.id && s.supplierId === demoSup.id);
-      return {
-        requestId: r.id,
-        title: r.title,
-        reportingPeriod: r.period,
-        dueDate: r.due,
-        requestStatus: r.status,
-        supplierStatus: sub?.status === "approved" ? "completed" : sub ? "submitted" : "pending",
-        submissionId: sub?.id ?? null,
-        submissionStatus: sub?.status ?? null,
-      };
-    });
-
-    const historyItems: ProfileHistoryItem[] = demoSubmissions
-      .filter((s) => s.supplierId === demoSup.id)
-      .map((s) => ({
-        id: s.id,
-        submissionId: s.id,
-        requestTitle: demoRequests.find((r) => r.id === s.requestId)?.title ?? "Data Request",
-        reportingPeriod: demoRequests.find((r) => r.id === s.requestId)?.period ?? "—",
-        status: s.status,
-        updatedAt: s.updated,
-        comments: [],
-      }));
-
-    const events: SubmissionEventRow[] = demoActivity
-      .filter((a) => a.supplierId === demoSup.id)
-      .map((a) => ({
-        id: a.id,
-        organization_id: "demo-org",
-        request_id: a.requestId,
-        supplier_id: demoSup.id,
-        submission_id: null,
-        actor_id: null,
-        event_type: a.type,
-        metadata: {},
-        created_at: `${a.date}T00:00:00Z`,
-      }));
-
-    return (
-      <SupplierProfileClient
-        configured={false}
-        organizationId=""
-        userId={null}
-        canManage={canManage}
-        initialSupplier={supplier}
-        existingCodes={demoSuppliers.map((s) => s.code)}
-        dataRequests={reqItems}
-        environmentalData={[]}
-        documents={[]}
-        history={historyItems}
-        events={events}
-      />
-    );
+    notFound();
   }
 
   const supabase = await createClient();

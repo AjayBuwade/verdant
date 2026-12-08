@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Card from "@/components/ui/Card";
 import { daysBetween, formatDate, type getDashboard } from "@/lib/calculations/dashboard";
-import { TODAY } from "@/lib/data";
 
 type Row = { key: string; href: string; title: string; sub: string; tag: string };
 
@@ -24,7 +23,7 @@ function Group({ title, rows, empty, tag, more }: { title: string; rows: Row[]; 
 export default function PendingActions({
   data,
   period,
-  today = TODAY,
+  today = new Date().toISOString().slice(0, 10),
 }: {
   data: ReturnType<typeof getDashboard>;
   period: string;

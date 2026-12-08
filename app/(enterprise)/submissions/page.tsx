@@ -3,7 +3,6 @@ import {
   SubmissionsDirectoryClient,
   type DirectorySubmissionRow,
 } from "@/components/submissions/SubmissionsDirectoryClient";
-import { requests as demoRequests, submissions as demoSubmissions, suppliers as demoSuppliers } from "@/lib/data";
 import { createClient, getServerAuthContext } from "@/lib/supabase/server";
 import type { DataRequestRow, ProfileRow, SubmissionRow, SupplierRow } from "@/types/database";
 
@@ -27,29 +26,9 @@ export default async function SubmissionsPage({
   const organizationId = ctx.organization?.id ?? ctx.profile?.organization_id ?? "";
 
   if (!ctx.configured || !organizationId) {
-    const reqMap = new Map(demoRequests.map((r) => [r.id, r]));
-    const supMap = new Map(demoSuppliers.map((s) => [s.id, s]));
-
-    const rows: DirectorySubmissionRow[] = demoSubmissions.map((sub) => {
-      const req = reqMap.get(sub.requestId);
-      const sup = supMap.get(sub.supplierId);
-      return {
-        id: sub.id,
-        supplierId: sub.supplierId,
-        supplierName: sup?.name ?? "Unknown Supplier",
-        supplierCode: sup?.code ?? "—",
-        requestId: sub.requestId,
-        requestTitle: req?.title ?? "Data Request",
-        reportingPeriod: req?.period ?? "—",
-        submittedDate: sub.updated,
-        status: sub.status,
-        reviewerName: sub.status === "approved" || sub.status === "under_review" ? "Assigned Reviewer" : null,
-      };
-    });
-
     return (
       <SubmissionsDirectoryClient
-        initialSubmissions={rows}
+        initialSubmissions={[]}
         initialStatusFilter={initialStatus ?? "all"}
         initialPeriodFilter={initialPeriod ?? "all"}
       />

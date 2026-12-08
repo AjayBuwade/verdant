@@ -39,7 +39,7 @@ export interface ServerAuthContext {
 
 /**
  * Resolve authenticated user, database profile, and organization on the server.
- * Never trusts client-supplied role values.
+ * Never trusts client-supplied role values. Self-heals missing profiles via ensure_my_profile() RPC.
  */
 export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> => {
   const { isConfigured } = getSupabaseEnv();
@@ -60,11 +60,25 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
     return { configured: true, userId: null, email: null, profile: null, organization: null };
   }
 
-  const { data: profile } = await supabase
+  let { data: profile } = await supabase
     .from("profiles")
     .select("*")
     .eq("id", user.id)
     .maybeSingle<ProfileRow>();
+
+  if (!profile || (profile.role === "enterprise_admin" && !profile.organization_id)) {
+    const { data: ensured } = await supabase.rpc("ensure_my_profile").maybeSingle<ProfileRow>();
+    if (ensured) {
+      profile = ensured;
+    } else {
+      const { data: refetched } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle<ProfileRow>();
+      profile = refetched ?? profile;
+    }
+  }
 
   let organization: OrganizationRow | null = null;
   if (profile?.organization_id) {

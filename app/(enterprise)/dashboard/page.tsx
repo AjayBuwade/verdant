@@ -7,7 +7,6 @@ import RecentActivity from "@/components/dashboard/RecentActivity";
 import SubmissionProgress from "@/components/dashboard/SubmissionProgress";
 import SupplierOverview from "@/components/dashboard/SupplierOverview";
 import { getEnterpriseDashboardData } from "@/lib/calculations/dashboard-server";
-import { ORG } from "@/lib/data";
 import { getServerAuthContext } from "@/lib/supabase/server";
 
 export default async function Dashboard({
@@ -18,8 +17,8 @@ export default async function Dashboard({
   const [{ period: raw }, ctx] = await Promise.all([searchParams, getServerAuthContext()]);
   const { period, periods, today, data } = await getEnterpriseDashboardData(ctx, raw);
 
-  const displayName = ctx.configured && ctx.profile?.full_name ? ctx.profile.full_name : ORG.user;
-  const isAdmin = !ctx.configured || ctx.profile?.role === "enterprise_admin";
+  const displayName = ctx.profile?.full_name || ctx.email?.split("@")[0] || "there";
+  const isAdmin = ctx.profile?.role === "enterprise_admin";
 
   return (
     <div className="space-y-5">

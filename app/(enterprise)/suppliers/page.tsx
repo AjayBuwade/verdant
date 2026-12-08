@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { SuppliersDirectoryClient, type DirectorySupplier } from "@/components/suppliers/SuppliersDirectoryClient";
-import { requests as demoRequests, submissions as demoSubmissions, suppliers as demoSuppliers } from "@/lib/data";
 import { createClient, getServerAuthContext } from "@/lib/supabase/server";
 import type { DataRequestRow, RequestSupplierRow, SubmissionRow, SupplierRow } from "@/types/database";
 
@@ -14,50 +13,17 @@ export default async function SuppliersPage() {
     redirect("/supplier/dashboard");
   }
 
-  const canManage = !ctx.configured || ctx.profile?.role === "enterprise_admin";
+  const canManage = ctx.profile?.role === "enterprise_admin";
   const organizationId = ctx.organization?.id ?? ctx.profile?.organization_id ?? "";
 
   if (!ctx.configured || !organizationId) {
-    // Seeded preview fallback when Supabase env is not yet configured
-    const rows: DirectorySupplier[] = demoSuppliers.map((s) => {
-      const assigned = demoRequests.filter((r) => r.supplierIds.includes(s.id));
-      const activeRequests = assigned.filter((r) => r.status === "active").length;
-      const approvedCount = assigned.filter((r) =>
-        demoSubmissions.some(
-          (sub) => sub.requestId === r.id && sub.supplierId === s.id && sub.status === "approved",
-        ),
-      ).length;
-
-      return {
-        id: s.id,
-        organization_id: "demo-org",
-        name: s.name,
-        code: s.code,
-        industry: s.industry,
-        country: "India",
-        city: s.city,
-        contact_person: null,
-        contact_email: `${s.code.toLowerCase()}@supplier.example`,
-        phone: null,
-        status: "active",
-        assigned_reviewer_id: null,
-        invited_at: null,
-        created_by: null,
-        created_at: "2026-10-01T00:00:00Z",
-        updated_at: "2026-12-01T00:00:00Z",
-        activeRequestsCount: activeRequests,
-        totalAssignedCount: assigned.length,
-        approvedCount,
-      };
-    });
-
     return (
       <SuppliersDirectoryClient
-        configured={false}
+        configured={ctx.configured}
         organizationId=""
-        userId={null}
+        userId={ctx.userId}
         canManage={canManage}
-        initialSuppliers={rows}
+        initialSuppliers={[]}
       />
     );
   }

@@ -1,5 +1,4 @@
-import { getDashboard, type Bucket, daysBetween } from "@/lib/calculations/dashboard";
-import { PERIODS, TODAY } from "@/lib/data";
+import { type Bucket, daysBetween, type getDashboard } from "@/lib/calculations/dashboard";
 import { createClient, type ServerAuthContext } from "@/lib/supabase/server";
 import type { ActivityType, DataRequest, Submission, SubmissionStatus, Supplier } from "@/types";
 import type {
@@ -36,36 +35,31 @@ export async function getEnterpriseDashboardData(
   today: string;
   data: DashboardData;
 }> {
+  const today = new Date().toISOString().slice(0, 10);
+  const emptyResult = {
+    period: "All Periods",
+    periods: ["All Periods"],
+    today,
+    data: {
+      totals: { suppliers: 0, activeRequests: 0, completionRate: 0, pendingReviews: 0, overdue: 0 },
+      breakdown: { submitted: 0, pending: 0, overdue: 0 },
+      total: 0,
+      byRequest: [],
+      reviews: [],
+      overdue: [],
+      nearing: [],
+      activity: [],
+      recentSuppliers: [],
+    },
+  };
+
   if (!ctx.configured || !ctx.profile?.organization_id) {
-    const period = PERIODS.find((p) => p === requestedPeriod) ?? PERIODS[0];
-    return {
-      period,
-      periods: [...PERIODS],
-      today: TODAY,
-      data: getDashboard(period),
-    };
+    return emptyResult;
   }
 
   const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
-
   if (!supabase) {
-    return {
-      period: "All Periods",
-      periods: ["All Periods"],
-      today,
-      data: {
-        totals: { suppliers: 0, activeRequests: 0, completionRate: 0, pendingReviews: 0, overdue: 0 },
-        breakdown: { submitted: 0, pending: 0, overdue: 0 },
-        total: 0,
-        byRequest: [],
-        reviews: [],
-        overdue: [],
-        nearing: [],
-        activity: [],
-        recentSuppliers: [],
-      },
-    };
+    return emptyResult;
   }
 
   const orgId = ctx.profile.organization_id;

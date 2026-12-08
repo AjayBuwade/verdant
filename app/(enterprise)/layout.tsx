@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import AppShell, { type ShellNotification } from "@/components/layout/AppShell";
-import { ORG } from "@/lib/data";
 import { createClient, getServerAuthContext } from "@/lib/supabase/server";
 
 export default async function EnterpriseLayout({ children }: { children: React.ReactNode }) {
@@ -42,33 +41,19 @@ export default async function EnterpriseLayout({ children }: { children: React.R
     }
   }
 
-  const user = ctx.configured && ctx.profile
-    ? {
-        id: ctx.profile.id,
-        fullName: ctx.profile.full_name || ctx.email || "User",
-        email: ctx.profile.email || ctx.email || "",
-        role: ctx.profile.role,
-        avatarUrl: ctx.profile.avatar_url,
-      }
-    : {
-        id: null,
-        fullName: ORG.user,
-        email: "demo@verdant.local",
-        role: "enterprise_admin" as const,
-        avatarUrl: null,
-      };
+  const user = {
+    id: ctx.profile?.id ?? ctx.userId,
+    fullName: ctx.profile?.full_name || ctx.email?.split("@")[0] || "Account",
+    email: ctx.profile?.email || ctx.email || "",
+    role: ctx.profile?.role ?? ("enterprise_admin" as const),
+    avatarUrl: ctx.profile?.avatar_url ?? null,
+  };
 
-  const organization = ctx.configured && ctx.organization
-    ? {
-        id: ctx.organization.id,
-        name: ctx.organization.name,
-        logoUrl: ctx.organization.logo_url,
-      }
-    : {
-        id: null,
-        name: ORG.name,
-        logoUrl: null,
-      };
+  const organization = {
+    id: ctx.organization?.id ?? null,
+    name: ctx.organization?.name || "Enterprise Workspace",
+    logoUrl: ctx.organization?.logo_url ?? null,
+  };
 
   return (
     <AppShell

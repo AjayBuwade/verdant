@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { ProfileSettingsClient } from "@/components/settings/ProfileSettingsClient";
-import { ORG } from "@/lib/data";
 import { getServerAuthContext } from "@/lib/supabase/server";
 
 export default async function ProfileSettingsPage() {
@@ -17,8 +16,8 @@ export default async function ProfileSettingsPage() {
     <ProfileSettingsClient
       configured={ctx.configured}
       userId={ctx.userId}
-      initialFullName={ctx.profile?.full_name ?? ORG.user}
-      initialEmail={ctx.profile?.email ?? ctx.email ?? "demo@verdant.local"}
+      initialFullName={ctx.profile?.full_name ?? ctx.email?.split("@")[0] ?? ""}
+      initialEmail={ctx.profile?.email ?? ctx.email ?? ""}
       initialAvatarUrl={ctx.profile?.avatar_url ?? ""}
     />
   );

@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { OrganizationSettingsClient } from "@/components/settings/OrganizationSettingsClient";
-import { ORG } from "@/lib/data";
 import { getServerAuthContext } from "@/lib/supabase/server";
 import type { OrganizationRow } from "@/types/database";
 
@@ -16,10 +15,10 @@ export default async function OrganizationSettingsPage() {
 
   const organization: OrganizationRow = ctx.organization ?? {
     id: "",
-    name: ORG.name,
-    industry: "Manufacturing",
-    country: "India",
-    company_size: "201-1000",
+    name: "",
+    industry: "",
+    country: "",
+    company_size: "",
     address: "",
     website: "",
     logo_url: null,

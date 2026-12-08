@@ -5,7 +5,6 @@ import {
   type RequestSupplierItem,
   type RequestTimelineItem,
 } from "@/components/requests/RequestDetailsClient";
-import { activity as demoActivity, requests as demoRequests, submissions as demoSubmissions, suppliers as demoSuppliers, TODAY } from "@/lib/data";
 import { createClient, getServerAuthContext } from "@/lib/supabase/server";
 import type {
   DataRequestRow,
@@ -14,7 +13,6 @@ import type {
   RequestSupplierRow,
   SubmissionEventRow,
   SubmissionRow,
-  SupplierRequestStatus,
   SupplierRow,
 } from "@/types/database";
 
@@ -32,77 +30,10 @@ export default async function RequestDetailsPage({
     redirect("/supplier/dashboard");
   }
 
-  const canManage = !ctx.configured || ctx.profile?.role === "enterprise_admin";
+  const canManage = ctx.profile?.role === "enterprise_admin";
 
   if (!ctx.configured || !ctx.profile?.organization_id) {
-    const demoReq = demoRequests.find((r) => r.id === requestId);
-    if (!demoReq) notFound();
-
-    const requestRow: DataRequestRow = {
-      id: demoReq.id,
-      organization_id: "demo-org",
-      title: demoReq.title,
-      description: "Demo sustainability data collection request.",
-      reporting_period: demoReq.period,
-      start_date: demoReq.created,
-      due_date: demoReq.due,
-      instructions: "Upload supporting utility invoices alongside metric figures.",
-      status: demoReq.status,
-      created_by: null,
-      created_at: `${demoReq.created}T00:00:00Z`,
-      updated_at: `${demoReq.created}T00:00:00Z`,
-    };
-
-    const supplierItems: RequestSupplierItem[] = demoReq.supplierIds
-      .map((sid): RequestSupplierItem | null => {
-        const sup = demoSuppliers.find((s) => s.id === sid);
-        if (!sup) return null;
-        const sub = demoSubmissions.find((x) => x.requestId === demoReq.id && x.supplierId === sid);
-        const supplierRequestStatus: SupplierRequestStatus =
-          sub?.status === "approved"
-            ? "completed"
-            : sub
-              ? "submitted"
-              : demoReq.due < TODAY
-                ? "overdue"
-                : "pending";
-        return {
-          assignmentId: `${demoReq.id}-${sid}`,
-          supplierId: sup.id,
-          supplierName: sup.name,
-          supplierCode: sup.code,
-          contactPerson: "Primary Contact",
-          contactEmail: `${sup.code.toLowerCase()}@supplier.example`,
-          supplierRequestStatus,
-          submissionId: sub?.id ?? null,
-          submissionStatus: sub?.status ?? null,
-          lastActivity: sub?.updated ?? null,
-          lastRemindedAt: null,
-        };
-      })
-      .filter((item): item is RequestSupplierItem => item !== null);
-
-    const timeline: RequestTimelineItem[] = demoActivity
-      .filter((a) => a.requestId === demoReq.id)
-      .map((a) => ({
-        id: a.id,
-        eventType: a.type,
-        supplierName: demoSuppliers.find((s) => s.id === a.supplierId)?.name ?? null,
-        createdAt: `${a.date}T00:00:00Z`,
-      }));
-
-    return (
-      <RequestDetailsClient
-        configured={false}
-        userId={null}
-        canManage={canManage}
-        today={TODAY}
-        initialRequest={requestRow}
-        initialSuppliers={supplierItems}
-        metrics={[]}
-        timeline={timeline}
-      />
-    );
+    notFound();
   }
 
   const supabase = await createClient();

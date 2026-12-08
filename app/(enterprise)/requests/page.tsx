@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { RequestsDirectoryClient, type DirectoryRequestRow } from "@/components/requests/RequestsDirectoryClient";
-import { requests as demoRequests, submissions as demoSubmissions, TODAY } from "@/lib/data";
 import { createClient, getServerAuthContext } from "@/lib/supabase/server";
 import type { DataRequestRow, RequestSupplierRow, SubmissionRow, SubmissionStatus } from "@/types/database";
 
@@ -23,36 +22,15 @@ export default async function RequestsPage({
     redirect("/supplier/dashboard");
   }
 
-  const canManage = !ctx.configured || ctx.profile?.role === "enterprise_admin";
+  const canManage = ctx.profile?.role === "enterprise_admin";
   const organizationId = ctx.organization?.id ?? ctx.profile?.organization_id ?? "";
 
   if (!ctx.configured || !organizationId) {
-    const rows: DirectoryRequestRow[] = demoRequests.map((r) => {
-      const total = r.supplierIds.length;
-      const submitted = r.supplierIds.filter((sid) =>
-        demoSubmissions.some(
-          (sub) => sub.requestId === r.id && sub.supplierId === sid && SUBMITTED_STATES.includes(sub.status),
-        ),
-      ).length;
-      return {
-        id: r.id,
-        title: r.title,
-        reportingPeriod: r.period,
-        createdAt: `${r.created}T00:00:00Z`,
-        dueDate: r.due,
-        status: r.status,
-        supplierCount: total,
-        submittedCount: submitted,
-        completionRate: total > 0 ? Math.round((submitted / total) * 100) : 0,
-        isOverdue: r.status === "active" && r.due < TODAY && submitted < total,
-      };
-    });
-
     return (
       <RequestsDirectoryClient
-        configured={false}
+        configured={ctx.configured}
         canManage={canManage}
-        initialRequests={rows}
+        initialRequests={[]}
         initialStatusFilter={initialStatus ?? "all"}
         initialPeriodFilter={initialPeriod ?? "all"}
       />

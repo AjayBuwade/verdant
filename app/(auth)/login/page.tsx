@@ -82,11 +82,20 @@ function LoginForm() {
       }
 
       // Resolve actual user role from PostgreSQL profiles (never trust client-side role)
-      const { data: profile, error: profileError } = await supabase
+      let { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("role, organization_id")
         .eq("id", userId)
         .maybeSingle<{ role: UserRole; organization_id: string | null }>();
+
+      if (!profileError && (!profile || (profile.role === "enterprise_admin" && !profile.organization_id))) {
+        const { data: ensured } = await supabase
+          .rpc("ensure_my_profile")
+          .maybeSingle<{ role: UserRole; organization_id: string | null }>();
+        if (ensured) {
+          profile = ensured;
+        }
+      }
 
       if (profileError) {
         setServerError(
@@ -97,7 +106,7 @@ function LoginForm() {
 
       if (!profile) {
         setServerError(
-          "Signed in, but no profile row exists for this user. Create a new account on /signup or run a profile backfill in Supabase SQL Editor.",
+          "Signed in, but no profile row exists for this user. Please run supabase/migrations/0005_ensure_profile_and_backfill.sql in Supabase SQL Editor.",
         );
         return;
       }

@@ -1,11 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, CircleHelp, LogOut, Menu, Search, Settings, User } from "lucide-react";
 import { toast } from "sonner";
-import { PERIODS, requests as demoRequests, suppliers as demoSuppliers } from "@/lib/data";
-import { formatDate, getDashboard } from "@/lib/calculations/dashboard";
 import { createClient } from "@/lib/supabase/client";
 import type { ShellNotification, ShellOrg, ShellUser } from "./AppShell";
 
@@ -94,41 +92,11 @@ export default function TopNav({
     return () => clearTimeout(timer);
   }, [query, supabaseConfigured]);
 
-  const demoNotices = useMemo(() => {
-    if (supabaseConfigured) return [];
-    const d = getDashboard(PERIODS[0]);
-    return [
-      ...d.reviews.slice(-2).map((x) => ({
-        id: x.submission!.id,
-        link: `/submissions/${x.submission!.id}`,
-        title: `${x.supplier.name} is awaiting review`,
-        isRead: false,
-      })),
-      ...d.nearing.map((x) => ({
-        id: x.request.id,
-        link: `/requests/${x.request.id}`,
-        title: `${x.request.title} is due ${formatDate(x.request.due)}`,
-        isRead: false,
-      })),
-    ];
-  }, [supabaseConfigured]);
-
-  const activeNotices = supabaseConfigured ? notifications : demoNotices;
+  const activeNotices = notifications;
   const unreadCount = activeNotices.filter((n) => !n.isRead).length;
 
   const q = query.trim().toLowerCase();
-  const results: SearchHit[] = supabaseConfigured
-    ? liveResults
-    : q
-      ? [
-          ...demoSuppliers
-            .filter((s) => `${s.name} ${s.code}`.toLowerCase().includes(q))
-            .map((s) => ({ href: `/suppliers/${s.id}`, label: s.name, kind: "Supplier" })),
-          ...demoRequests
-            .filter((r) => r.title.toLowerCase().includes(q))
-            .map((r) => ({ href: `/requests/${r.id}`, label: r.title, kind: "Request" })),
-        ].slice(0, 6)
-      : [];
+  const results: SearchHit[] = supabaseConfigured ? liveResults : [];
 
   const toggle = (p: Panel) => setOpen((cur) => (cur === p ? null : p));
   const go = (href: string) => {
