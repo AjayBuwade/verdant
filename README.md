@@ -17,6 +17,7 @@ Enterprise Workspace built with Next.js App Router, TypeScript, Tailwind CSS v4,
    - `supabase/migrations/0004_ai_scan_extraction.sql` (AI document scan extraction columns & storage rules)
    - `supabase/migrations/0004_supplier_invite_matching.sql` (Supplier portal auto-link fallback in `handle_new_user()`)
    - `supabase/migrations/0005_ensure_profile_and_backfill.sql` (Self-healing `ensure_my_profile()` RPC & existing user backfill)
+   - `supabase/migrations/0006_grant_table_permissions.sql` (Schema/table grants for `authenticated` role with RLS enabled)
 4. *(Optional)* Add `RESEND_API_KEY` + `EMAIL_FROM` for outbound emails, and `SUPABASE_SERVICE_ROLE_KEY` if admins should create supplier login passwords directly.
 5. Configure **Authentication -> URL Configuration** in Supabase with `http://localhost:3000/**`.
 6. Start the development server:
